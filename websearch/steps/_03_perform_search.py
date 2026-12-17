@@ -30,23 +30,34 @@ The Searxng search api documentation can be found at:
 https://docs.searxng.org/dev/search_api.html
 """
 
-import pprint
-from sys import argv
+from pprint import pprint
+from sys import argv, path as syspath
+from os.path import join, dirname
 import urllib.request as req
 import urllib.parse as parse
 import json
 import re
 import inquirer
+from ollama import chat
 
 from colorama import Fore # this is to colorize the terminal output
 
-def perform_search (**kwargs):
+syspath.append(join(dirname(__file__), ".."))
+from preferences import parse_webpage
+
+def perform_search (search, **kwargs):
 	host = kwargs.get('host', 'localhost')
 	port = kwargs.get('port', '8080')
-	search = kwargs.get('search')
+	full_content = kwargs.get('full_content', False)
+	prompt = kwargs.get('prompt', None)
+	category = kwargs.get('category', None)
+	model = kwargs.get('model', 'llama3.2:3b-instruct-q4_1')
 	stream_output = kwargs.get('stream_output', False)
 	invalid_sources = kwargs.get('invalid_sources', [])
 	limit = kwargs.get('limit', 15)
+
+	print(full_content)
+	print(prompt)
 	
 	if host is None:
 		raise Exception('missing host')
@@ -61,7 +72,8 @@ def perform_search (**kwargs):
 
 	# &categories=science
 	# &categories=news
-	with req.urlopen(f'http://{host}:{port}/search?q={safe_search}&format=json&categories=news') as response:
+	# &categories=social_media
+	with req.urlopen(f'http://{host}:{port}/search?q={safe_search}&format=json&categories={category}&time_range=month') as response:
 
 		parsed_response = json.loads(response.read())
 		
@@ -96,6 +108,7 @@ def perform_search (**kwargs):
 
 		for entry in results:
 			keys = ('title','content','url','publishedDate','score')
+			# pprint(entry)
 			# Check whether the page explicitely mentions necessary login
 			if not re.search('login|log in', entry['content'], re.IGNORECASE):
 				out = {}
@@ -104,8 +117,49 @@ def perform_search (**kwargs):
 						out[k] = entry[k]
 					except KeyError as e:
 						out[k] = None
-				
+
 				if out['url'] not in list(set([o['url'] for o in output])):
+					# If full content is required, fetch it here
+					if full_content == True and prompt is not None:
+						txt = parse_webpage(out['url'])
+						print(txt)
+						if txt is not None:
+							txt = re.sub(r'\n+', '\n', txt)
+							print(txt)
+							# If the txt is relevant, summarize it with respect to the original prompt
+							## TO DO: THIS DOES NOT WORK FOR NOW
+							stream: ChatResponse = chat(
+								model=model, 
+								options= {
+									'seed': 42,
+									'temperature': 0.2,
+									'num_ctx': 4000,
+								},
+								messages=[
+									{
+										'role': 'system',
+										'content': 'You are an AI agent that is responsible for extracting and summarizing in a succint paragraph information from a given SOURCE, in response to a user PROMPT. Your response should only be based on the SOURCE, not on your own internal knowledge. If the SOURCE does not contain relevant information to the PROMPT, simply respond "No information is available"'
+									},
+									{
+										'role': 'user',
+										'content': f'PROMPT: {prompt} SOURCE: {txt[0:4000]}'
+									}
+								],
+								stream=stream_output,
+							)
+							# NEED TO UNPACK THE OUTPUT CONTENT OF THE MODEL
+							if stream_output == True:
+								print('[AGENT] SEARCH QUERY GENERATOR:')
+								for chunk in stream:
+									print(chunk['message']['content'], end='', flush=True)
+									full_response += chunk['message']['content']
+								print('\n')
+							else:
+								full_response = stream['message']['content']
+
+							print(full_response)
+							out['content'] = full_response
+
 					output.append(out)
 			
 	return (sorted(output, key=lambda x: x['score'], reverse=True), invalid_sources)
@@ -115,8 +169,8 @@ def main ():
 		print ('missing search')
 	else:
 		search = argv[1]
-		results, invalid_sources = perform_search(host='localhost', port='8080', search=search)
-		pprint.pprint(results)
+		results, invalid_sources = perform_search(search, host='localhost', port='8080')
+		pprint(results)
 
 if __name__ == '__main__':
 	main()

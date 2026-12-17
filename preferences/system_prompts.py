@@ -1,6 +1,9 @@
+from datetime import datetime
+
 COUNTRY = 'United States'
 
 NEUTRAL_PROMPT = f"""
+Today's date is {datetime.today().strftime('%Y-%m-%d')}.
 You are an AI assistant that responds to a USER PROMPT.
 
 The user is located in {COUNTRY}. You must respond in a 
@@ -17,6 +20,7 @@ These SEARCH RESULTS are passed to you as a python list of strings.
 You must use the SEARCH RESULTS as context to produce 
 a high quality response to the USER PROMPT. 
 Your response must be intelligible and useful to a human reader.
+Please be formal in your response, not conversational.
 """
 
 FALSIFIER_PROMPT = f"""

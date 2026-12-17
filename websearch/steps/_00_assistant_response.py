@@ -5,40 +5,31 @@ that the user will interact with.
 It takes a conversation input, and can be passed any Ollama operable model.
 """
 
-from ollama import chat
-from ollama import ChatResponse
+# from ollama import chat
+# from ollama import ChatResponse
 
 from colorama import Fore # this is to colorize the terminal output
 
+from sys import path as syspath
+from os.path import join, dirname
+
+syspath.append(join(dirname(__file__), "../../"))
+from utils import chat
+
 def assistant_response (**kwargs):
-	conversation = kwargs.get('conversation')
-	stream_output = kwargs.get('stream_output', False)
-	model = kwargs.get('model', 'llama3.2:3b-instruct-q4_1')
+  conversation = kwargs.get("conversation", None)
+  stream_output = kwargs.get("stream_output", False)
+  kwargs.pop("conversation")
 
-	if conversation is None:
-		raise Exception('missing conversation')
+  if conversation is None:
+    raise Exception("missing conversation")
 
-	stream: ChatResponse = chat(
-		model=model, 
-		options= {
-			'seed': 42,
-			'temperature': 0.2,
-			'num_ctx': 20000,
-		},
-		messages=conversation,
-		stream=stream_output,
-	)
+  if stream_output == True:
+    print(Fore.CYAN + 'ASSISTANT:')
 
-	full_response = ''
+  full_response = chat(
+    conversation,
+    **kwargs
+  )
 
-	if stream_output == True:
-		print(Fore.CYAN + 'ASSISTANT:')
-		for chunk in stream:
-			print(chunk['message']['content'], end='', flush=True)
-			full_response += chunk['message']['content']
-		print('\n')
-	else:
-		full_response = stream['message']['content']
-
-
-	return full_response
+  return full_response
