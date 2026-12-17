@@ -42,3 +42,17 @@ To start the assistant, run:
 ```
 python main.py
 ```
+
+## Running the API
+
+You can run a lighweight `FastAPI` application to access the assistant.
+
+Check what ports are already in use on your ```localhost```.
+Then, `cd` into the `./api` directory and run:
+```
+fastapi dev --port [your available port]
+```
+This should launch the application at `http://localhost:[port]`.
+Open a browser and go to the URL to see if everything works.
+
+Finally, navigate to `http://localhost:[port]/docs` to see the different endpoints and test the API.
